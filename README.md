@@ -218,6 +218,14 @@ cd app && ./scripts/test.sh                # use this rather than plain `swift t
 
 `freefall mcp` serves MCP over stdio. For HTTP, set `FREEFALL_MCP_TOKEN` to a random secret generated with `openssl rand -hex 32`, start `freefall mcp --http 127.0.0.1:8766`, and send `Authorization: Bearer <token>` on every request to `http://127.0.0.1:8766/mcp`. Put your provider keys in the environment the server starts in. If a client cannot find `freefall`, use the full path from `command -v freefall`.
 
+For an agent on another machine, run an HTTPS tunnel or reverse proxy on this Mac that forwards to `127.0.0.1:8766`, and name its public host:
+
+```bash
+freefall mcp --http 127.0.0.1:8766 --allow-host mac.example.com
+```
+
+Freefall still listens on `127.0.0.1` only and still requires the token. `--allow-host` takes exact names (repeat it for more) and only lifts the `Host` check for them. Anyone who has the token and can reach the tunnel can see your screen and start tasks, so restrict who can reach it. Confirmations still appear on the Mac and count as "no" when nobody answers.
+
 Claude Code:
 
 ```bash
@@ -354,7 +362,7 @@ Freefall acts for you and stays out of your way, and you can always stop it:
 - **Your input wins.** In the CLI and in the app's Drive and Dry-run modes, moving the mouse or typing stops the agent. In Background mode you keep working in other apps while it acts, and Esc twice still stops it. With a gamepad, head pointer or other assistive pointer, set Settings > Safety > Pointer tolerance to Assistive: pointer drift no longer counts as taking over, while a deliberate move, a click or a key still does.
 - **Passwords stay out.** Password and secure field values are never read or sent.
 - **No telemetry.** Timing logs stay on your machine under `runs/`. Frames go only to the model providers you choose; use a local model if that is not acceptable.
-- **MCP stays local.** HTTP binds to `127.0.0.1` and requires a bearer token. Anyone with the token can use the same brain and see screen images. Share it only with trusted clients.
+- **MCP stays local.** HTTP binds to `127.0.0.1`, requires a bearer token and refuses other `Host` names unless you add one with `--allow-host` for a tunnel. Anyone with the token can use the same brain and see screen images. Share it only with trusted clients.
 
 Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 

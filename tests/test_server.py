@@ -332,6 +332,50 @@ def test_http_auth(monkeypatch):
     asyncio.run(run())
 
 
+def test_http_allowed_hosts(monkeypatch):
+    import httpx
+
+    token = "t" * 32
+    monkeypatch.setenv("FREEFALL_MCP_TOKEN", token)
+
+    async def status(allowed, host, **extra):
+        app = build(http=True, allowed_hosts=allowed).streamable_http_app()
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8766") as c,
+        ):
+            headers = {"Host": host, "Authorization": "Bearer " + token,
+                       "Accept": "application/json, text/event-stream", **extra}
+            return (await c.post("/mcp", headers=headers,
+                                 json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).status_code
+
+    async def run():
+        allowed = ["Mac.Example.com"]
+        assert await status([], "mac.example.com") == 421
+        assert await status(allowed, "mac.example.com") == 200
+        assert await status(allowed, "127.0.0.1:8766") == 200
+        assert await status(allowed, "other.example.com") == 421
+        # The extra name opens neither the token check nor browser origins.
+        assert await status(allowed, "mac.example.com", Authorization="Bearer wrong") == 401
+        assert await status(allowed, "mac.example.com", Origin="https://mac.example.com") == 403
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("host", ["*", "*.example.com", "mac.example.com:*", "https://mac.example.com",
+                                  "mac.example.com/mcp", "", "mac.example.com\n"])
+def test_http_allowed_hosts_are_exact(host):
+    with pytest.raises(ValueError, match="--allow-host"):
+        build(http=True, allowed_hosts=[host])
+
+
+def test_allow_host_needs_http():
+    from freefall import cli
+
+    with pytest.raises(ValueError, match="needs --http"):
+        cli.main(["mcp", "--allow-host", "mac.example.com"])
+
+
 def test_sdk_tools():
     async def run():
         async with (
