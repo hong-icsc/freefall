@@ -1,0 +1,10 @@
+{
+  "category": "integration",
+  "resources": [
+    {
+      "id": "troubleshooting",
+      "title": "Freefall 錯誤與任務狀態對照",
+      "summary": "工具回傳錯誤、任務變成 stopped，或 notes 像是在問問題時抓這份。"
+    }
+  ]
+}

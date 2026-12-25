@@ -849,6 +849,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.set_defaults(func=cmd_serve)
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
+    mcp.add_argument("--allow-host", action="append", default=[], metavar="HOST",
+                     help="also accept this public Host name, for an HTTPS tunnel to --http (repeatable)")
     mcp.set_defaults(func=cmd_mcp)
     return p
 
@@ -935,7 +937,7 @@ def cmd_serve(args):
 
 def cmd_mcp(args):
     from .mcp import run
-    run(args.http)
+    run(args.http, args.allow_host)
 
 
 def main(argv: list[str] | None = None) -> int:

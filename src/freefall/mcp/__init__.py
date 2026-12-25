@@ -4,6 +4,7 @@ import asyncio
 import hmac
 import json
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -40,6 +41,21 @@ class LocalHTTP(FastMCP):
 
         app.add_middleware(authenticate)
         return app
+
+
+HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?")
+
+
+def allow_hosts(server, hosts):
+    """Accept these exact Host values as well as the SDK's loopback defaults,
+    for a tunnel or reverse proxy on this machine that keeps the public name.
+    The Host check (DNS rebinding protection) stays on, and Origin stays
+    loopback-only: browsers on other sites are still refused."""
+    for host in hosts:
+        name = host.lower()
+        if not HOST_NAME.fullmatch(name):
+            raise ValueError(f"--allow-host takes one exact host name such as mac.example.com, not {host!r}")
+        server.settings.transport_security.allowed_hosts.append(name)
 
 
 class Decision(BaseModel):
@@ -109,7 +125,7 @@ class Bridge:
         return await self.local.call(op, **args)
 
 
-def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
+def build(bridge=None, host="127.0.0.1", port=8766, *, http=False, allowed_hosts=()):
     bridge = bridge or Bridge()
 
     @asynccontextmanager
@@ -129,6 +145,7 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
         stateless_http=http,
         lifespan=None if http else lifespan,
     )
+    allow_hosts(m, allowed_hosts)
 
     @m.tool()
     async def freefall_observe():
@@ -196,8 +213,10 @@ def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
     return m
 
 
-def run(http):
+def run(http, allowed_hosts=()):
     if not http:
+        if allowed_hosts:
+            raise ValueError("--allow-host needs --http")
         return build().run()
     host, port = http.rsplit(":", 1)
     if host != "127.0.0.1":
@@ -207,7 +226,9 @@ def run(http):
         # A shared local brain must survive individual stateless HTTP requests.
         bridge = Bridge()
         try:
-            await build(bridge, host, int(port), http=True).run_streamable_http_async()
+            await build(
+                bridge, host, int(port), http=True, allowed_hosts=allowed_hosts
+            ).run_streamable_http_async()
         finally:
             await bridge.close()
 
